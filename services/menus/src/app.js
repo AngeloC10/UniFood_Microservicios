@@ -1,9 +1,23 @@
 const express = require('express');
 const db = require('./db');
+const { createS3Exporter } = require('./s3Exporter');
 
 const app = express();
 
 app.use(express.json());
+
+let s3Exporter = null;
+
+function getS3Exporter() {
+  if (!s3Exporter) {
+    s3Exporter = createS3Exporter({ env: process.env });
+  }
+  return s3Exporter;
+}
+
+app.setS3Exporter = (exporter) => {
+  s3Exporter = exporter;
+};
 
 function fechaValida(fecha) {
   if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
@@ -83,8 +97,8 @@ app.get('/menus/:id', (req, res) => {
   }
 });
 
-// Registrar un menú.
-app.post('/menus', (req, res) => {
+// Registrar un menú y exportar snapshot 'alta' tras persistir.
+app.post('/menus', async (req, res) => {
   const { nombre, descripcion, precio, cupos, fecha } = req.body || {};
 
   if (
@@ -106,9 +120,15 @@ app.post('/menus', (req, res) => {
       VALUES (?, ?, ?, ?, ?)
     `).run(nombre.trim(), descripcion.trim(), precio, cupos, fecha);
 
-    return res.status(201).json({
-      id: Number(resultado.lastInsertRowid)
-    });
+    const id = Number(resultado.lastInsertRowid);
+    const menuPersistido = db.prepare(
+      'SELECT id, nombre, precio, cupos, fecha FROM menus WHERE id = ?'
+    ).get(id);
+
+    // Exportación acotada tras persistir; si falla S3, no altera el 201 ni su cuerpo.
+    await getS3Exporter().exportMenuSnapshot(menuPersistido, 'alta');
+
+    return res.status(201).json({ id });
   } catch (error) {
     console.error('Error al registrar menú:', error.message);
 
@@ -218,7 +238,10 @@ app.post('/menus/:id/devolver-cupo', (req, res) => {
 
 app.use((err, _req, res, _next) => {
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  res.status(status).json({ error: status === 500 ? 'ERROR_INTERNO' : 'DATOS_INVALIDOS', message: status === 500 ? 'Error interno del servidor.' : 'Cuerpo JSON inválido.' });
+  res.status(status).json({
+    error: status === 500 ? 'ERROR_INTERNO' : 'DATOS_INVALIDOS',
+    message: status === 500 ? 'Error interno del servidor.' : 'Cuerpo JSON inválido.'
+  });
 });
 
 module.exports = app;
