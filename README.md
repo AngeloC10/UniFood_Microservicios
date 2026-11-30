@@ -21,7 +21,39 @@ El proyecto reúne cuatro servicios. Primero se registra al estudiante, luego se
 
 La conexión se verificó con recursos reales de AWS y datos ficticios. En Athena se comprobaron **9 estudiantes, 9 decisiones de validación, 8 registros de menús y 10 pedidos entregados**. Los 8 registros corresponden a 4 menús con una foto al alta y otra al cierre. El lote de validaciones incluyó 7 aprobaciones y 2 rechazos.
 
-[Cronología de la verificación y capturas de S3 y Athena](evidencias/README.md)
+## Evidencias de la integración
+
+Las capturas muestran la verificación del 30 de noviembre de 2026 con el conjunto de datos ficticios `unifood-verificacion-01`.
+
+### 1. Carpetas de UniFood en Amazon S3
+
+El bucket muestra las carpetas de estudiantes, validaciones, menús, pedidos y resultados de Athena.
+
+![Carpetas de datos y resultados en el bucket de S3](evidencias/01-s3-carpetas.png)
+
+### 2. Archivos de estudiantes en Amazon S3
+
+En la carpeta de estudiantes se ven los nueve archivos creados durante la verificación.
+
+![Nueve archivos de estudiantes en S3](evidencias/02-s3-archivos-estudiantes.png)
+
+### 3. Base de datos en Amazon Athena
+
+La consola muestra la base `unifood_analytics_db` con las cuatro tablas de UniFood.
+
+![Base de datos y cuatro tablas en Athena](evidencias/03-athena-base-de-datos.png)
+
+### 4. Conexión de las tablas con Amazon S3
+
+En el editor se ve cómo las tablas apuntan a las carpetas donde los servicios guardan sus archivos.
+
+![Configuración de las tablas de Athena y su ubicación en S3](evidencias/04-athena-tablas.png)
+
+### 5. Resultados de la consulta en Amazon Athena
+
+La consulta devolvió 9 estudiantes, 9 decisiones de validación, 8 registros de menús y 10 pedidos entregados.
+
+![Conteos de estudiantes, validaciones, menús y pedidos en Athena](evidencias/05-athena-resultados.png)
 
 ## Ejecutar el proyecto
 
