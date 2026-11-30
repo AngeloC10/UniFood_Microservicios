@@ -7,8 +7,8 @@ const estudianteExiste = async () => ({ ok: true, status: 200, json: async () =>
 const estudianteNoExiste = async () => ({ ok: false, status: 404 });
 const servicioCaido = async () => { throw new Error('ECONNREFUSED'); };
 
-function iniciar(fetchFn) {
-  const app = createApp({ db: openDb(':memory:'), estudiantesUrl: 'http://estudiantes:3001', fetchFn });
+function iniciar(fetchFn, options = {}) {
+  const app = createApp({ db: openDb(':memory:'), estudiantesUrl: 'http://estudiantes:3001', fetchFn, ...options });
   return new Promise((resolve) => {
     const server = app.listen(0, () => resolve({ server, url: `http://127.0.0.1:${server.address().port}` }));
   });
@@ -36,6 +36,40 @@ test('aprueba una solicitud y la consulta por estudiante', async () => {
   assert.strictEqual(res.status, 200);
   const consulta = await (await fetch(`${url}/validaciones/estudiantes/1`)).json();
   assert.strictEqual(consulta.estado, 'APROBADO');
+  server.close();
+});
+
+test('exporta solo cambios reales, admite reevaluación y conserva HTTP ante fallo S3', async () => {
+  const eventos = [];
+  let intentos = 0;
+  const { server, url } = await iniciar(estudianteExiste, {
+    exporter: { exportValidation: async (event) => {
+      intentos += 1;
+      if (intentos === 2) throw new Error('fallo transporte');
+      eventos.push(event);
+    } },
+    uuid: (() => { let n = 0; return () => `uuid-${++n}`; })(),
+    now: () => new Date('2026-05-06T07:08:09.000Z'),
+  });
+  const creada = await (await json('POST', `${url}/validaciones`, solicitud)).json();
+  const aprobar = await json('PATCH', `${url}/validaciones/${creada.id}`, { estado: 'APROBADO' });
+  assert.strictEqual(aprobar.status, 200);
+  assert.strictEqual((await aprobar.json()).estado, 'APROBADO');
+  const repetida = await json('PATCH', `${url}/validaciones/${creada.id}`, { estado: 'APROBADO' });
+  assert.strictEqual(repetida.status, 200);
+  assert.strictEqual(intentos, 1);
+
+  const rechazar = await json('PATCH', `${url}/validaciones/${creada.id}`, { estado: 'RECHAZADO' });
+  assert.strictEqual(rechazar.status, 200);
+  assert.strictEqual((await rechazar.json()).estado, 'RECHAZADO');
+  assert.strictEqual(intentos, 2);
+  assert.deepStrictEqual(eventos, [{
+    id: creada.id, estudianteId: 1, estado: 'APROBADO',
+    eventId: 'uuid-1', eventAt: '2026-05-06T07:08:09.000Z',
+  }]);
+  assert.strictEqual(Object.hasOwn(eventos[0], 'numeroCarne'), false);
+  assert.strictEqual((await json('PATCH', `${url}/validaciones/999`, { estado: 'APROBADO' })).status, 404);
+  assert.strictEqual(intentos, 2);
   server.close();
 });
 
