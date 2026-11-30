@@ -5,6 +5,15 @@ x-healthcheck: &healthcheck
   retries: 12
   start_period: 10s
 
+x-unifood-aws: &unifood-aws
+  UNIFOOD_S3_ENABLED: "${UNIFOOD_S3_ENABLED:-false}"
+  S3_BUCKET_NAME: "${S3_BUCKET_NAME:-}"
+  UNIFOOD_DATASET_ID: "${UNIFOOD_DATASET_ID:-}"
+  AWS_REGION: "${AWS_REGION:-us-east-1}"
+  AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+  AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+  AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
+
 services:
   estudiantes:
     build: ./services/estudiantes
@@ -12,6 +21,7 @@ services:
     ports:
       - "3001:3001"
     environment:
+      <<: *unifood-aws
       PORT: "3001"
       DB_PATH: /app/data/estudiantes.sqlite
     volumes:
@@ -23,6 +33,7 @@ services:
     ports:
       - "3002:3002"
     environment:
+      <<: *unifood-aws
       PORT: "3002"
       DB_PATH: /app/data/validaciones.sqlite
       ESTUDIANTES_URL: http://estudiantes:3001
@@ -38,6 +49,7 @@ services:
     ports:
       - "3003:3003"
     environment:
+      <<: *unifood-aws
       PORT: "3003"
       DB_PATH: /app/data/menus.sqlite
     volumes:
@@ -49,6 +61,7 @@ services:
     ports:
       - "3004:3004"
     environment:
+      <<: *unifood-aws
       PORT: "3004"
       DB_PATH: /app/data/pedidos.sqlite
       ESTUDIANTES_URL: http://estudiantes:3001
