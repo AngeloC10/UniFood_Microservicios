@@ -4,6 +4,7 @@ const {
   obtenerEstudiantePorId,
   obtenerEstudiantePorCodigo
 } = require('./db');
+const { exportarEstudianteS3 } = require('./s3Exporter');
 
 const app = express();
 app.use(express.json());
@@ -14,7 +15,7 @@ app.get('/health', (_req, res) => {
 });
 
 // Endpoint para registrar un nuevo estudiante
-app.post('/estudiantes', (req, res) => {
+app.post('/estudiantes', async (req, res) => {
   const { nombres, apellidos, universidad, codigoUniversitario } = req.body || {};
 
   // Validación de campos requeridos
@@ -40,6 +41,7 @@ app.post('/estudiantes', (req, res) => {
   }
 
   try {
+    // 1. Persistencia local en SQLite
     const nuevoEstudiante = crearEstudiante({
       nombres,
       apellidos,
@@ -47,6 +49,19 @@ app.post('/estudiantes', (req, res) => {
       codigoUniversitario
     });
 
+    // 2. Exportación acotada a Amazon S3 tras persistir con éxito
+    // Se espera el intento acotado (máx 3s) antes de responder
+    try {
+      await exportarEstudianteS3({
+        id: nuevoEstudiante.id,
+        universidad: nuevoEstudiante.universidad
+      });
+    } catch (s3Error) {
+      // Capturar rechazos sin convertir el fallo de S3 en un fallo HTTP de la operación persistida
+      console.error('[S3 Exporter Error]:', s3Error.message);
+    }
+
+    // 3. Respuesta HTTP conservada
     return res.status(201).json(nuevoEstudiante);
   } catch (error) {
     return res.status(500).json({
@@ -80,7 +95,10 @@ app.get('/estudiantes/:id', (req, res) => {
 
 app.use((err, _req, res, _next) => {
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  res.status(status).json({ error: status === 500 ? 'ERROR_SERVIDOR' : 'CAMPOS_INVALIDOS', message: status === 500 ? 'Error interno del servidor.' : 'Cuerpo JSON inválido.' });
+  res.status(status).json({
+    error: status === 500 ? 'ERROR_SERVIDOR' : 'CAMPOS_INVALIDOS',
+    message: status === 500 ? 'Error interno del servidor.' : 'Cuerpo JSON inválido.'
+  });
 });
 
 module.exports = app;

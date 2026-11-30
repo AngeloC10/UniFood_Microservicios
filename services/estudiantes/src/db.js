@@ -71,6 +71,24 @@ function obtenerEstudiantePorCodigo(codigoUniversitario) {
   return stmt.get(codigoUniversitario.trim()) || null;
 }
 
+function obtenerTodosLosEstudiantes() {
+  const db = getDb();
+  const stmt = db.prepare(`
+    SELECT id, universidad
+    FROM estudiantes
+    ORDER BY id ASC
+  `);
+  return stmt.all() || [];
+}
+
+function abrirDbSoloLectura(customPath) {
+  const dbPath = customPath || process.env.DB_PATH || path.join(__dirname, '..', 'data', 'estudiantes.sqlite');
+  if (!fs.existsSync(dbPath)) {
+    throw new Error(`El archivo de base de datos no existe: ${dbPath}`);
+  }
+  return new DatabaseSync(dbPath, { readOnly: true });
+}
+
 function cerrarDb() {
   if (dbInstance) {
     dbInstance.close();
@@ -84,5 +102,7 @@ module.exports = {
   crearEstudiante,
   obtenerEstudiantePorId,
   obtenerEstudiantePorCodigo,
+  obtenerTodosLosEstudiantes,
+  abrirDbSoloLectura,
   cerrarDb
 };

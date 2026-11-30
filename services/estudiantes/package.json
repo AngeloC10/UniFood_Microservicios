@@ -5,8 +5,14 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "export:s3": "node scripts/exportar-s3.js"
   },
-  "engines": {"node": ">=24 <25"},
-  "dependencies": {"express": "^5.1.0"}
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1180.0",
+    "express": "^5.1.0"
+  }
 }
